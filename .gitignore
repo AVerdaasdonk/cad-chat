@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+
+# Generated from models/ (re-run the model script to recreate)
+exports/*.stl
+exports/*.step
+
+# Bambu Studio projects contain the Bambu Lab user ID: never commit them
+*.3mf
+exports/sliced/
