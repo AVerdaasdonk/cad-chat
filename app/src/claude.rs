@@ -11,10 +11,15 @@ pub const ARGUMENTS: &[&str] = &[
     "--output-format=stream-json",
     "--include-partial-messages",
     "--permission-prompt-tool=stdio",
+    // Opens a model in the viewer, see below.
+    "--allowed-tools=Bash(touch models/*)",
     "--append-system-prompt",
     "You are running inside the CAD chat app. The user sees the 3D viewer next to this chat and may not \
      be a programmer. The viewer and watch.py are already running: a model is built and shown when you \
-     save it. Don't start them yourself.",
+     save it. Don't start them yourself. Messages start with a <cad-chat> block that the app adds: it says \
+     which model is open and may name a picture of the user's current 3D view. \"This\" or \"it\" usually \
+     means that model. Read the picture when the question is about what the user sees. To open another \
+     model in the viewer, run: touch models/<name>.py",
 ];
 
 #[derive(Debug, PartialEq)]
@@ -144,6 +149,7 @@ pub fn describe(tool: &str, input: &Value, project: &Path) -> String {
         "Bash" => format!("Run: {}", first(&["description", "command"])),
         "Write" => format!("Write {}", file()),
         "Edit" | "NotebookEdit" => format!("Edit {}", file()),
+        "Read" if file().contains("/org.dutchsoftware.cadchat/view-") => "Look at the 3D view".to_owned(),
         "Read" => format!("Read {}", file()),
         "WebSearch" => format!("Search the web: {}", first(&["query"])),
         "WebFetch" => format!("Open {}", first(&["url"])),
@@ -166,7 +172,12 @@ pub fn details(request: &Request) -> String {
     shown.unwrap_or_else(|| serde_json::to_string_pretty(input).unwrap_or_default())
 }
 
-pub fn user_message(text: &str) -> String {
+/// `context` is what the app tells Claude about the window; the user doesn't see it in the chat.
+pub fn user_message(text: &str, context: &str) -> String {
+    let text = match context {
+        "" => text.to_owned(),
+        _ => format!("<cad-chat>\n{context}\n</cad-chat>\n\n{text}"),
+    };
     json!({"type": "user", "message": {"role": "user", "content": text}}).to_string()
 }
 
@@ -305,6 +316,17 @@ mod tests {
             suggestions: Value::Null,
         };
         assert_eq!(details(&request), "- a = 1\n- b\n+ a = 2");
+    }
+
+    #[test]
+    fn adds_the_context() {
+        let content =
+            |line: String| serde_json::from_str::<Value>(&line).unwrap()["message"]["content"].clone();
+        assert_eq!(content(user_message("hi", "")), "hi");
+        assert_eq!(
+            content(user_message("hi", "Model: a")),
+            "<cad-chat>\nModel: a\n</cad-chat>\n\nhi"
+        );
     }
 
     #[test]

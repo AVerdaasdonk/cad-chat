@@ -53,6 +53,10 @@ pub mod qobject {
         fn show_model(self: Pin<&mut Self>, name: &QString);
         #[qinvokable]
         fn build(self: Pin<&mut Self>);
+        /// Where to save the picture of the 3D view that Claude can look at.
+        #[qinvokable]
+        #[cxx_name = "viewFile"]
+        fn view_file(&self) -> QString;
         #[qinvokable]
         fn exports(&self) -> QStringList;
         #[qinvokable]
@@ -92,6 +96,7 @@ impl Drop for WorkshopRust {
         self.watcher = None;
         if let Some(folder) = host::shared_folder() {
             let _ = std::fs::remove_file(folder.join(format!("cad-last-model-{}", port())));
+            let _ = std::fs::remove_file(folder.join(format!("view-{}.png", port())));
         }
     }
 }
@@ -277,6 +282,11 @@ impl qobject::Workshop {
             format!("{model} failed, see the log")
         };
         self.report(&text, !ok);
+    }
+
+    fn view_file(&self) -> QString {
+        let folder = host::shared_folder().unwrap_or_default();
+        QString::from(&*folder.join(format!("view-{}.png", port())).to_string_lossy())
     }
 
     fn exports(&self) -> QStringList {

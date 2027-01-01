@@ -136,6 +136,11 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
   after a crash. Host process IDs mean nothing inside the sandbox.
 - The sandbox can only read the home folder. Share files with the host in
   `host::shared_folder()`.
+- Every message to Claude starts with a `<cad-chat>` block (`describeWindow` in
+  `Main.qml`): the open model, the status, the log if a build failed, and a picture of
+  the 3D view in `host::shared_folder()`. The user doesn't see this block.
+- Claude opens another model in the viewer with `touch models/<name>.py`; the watcher
+  does the rest. That command is allowed without asking.
 - The Claude Code message format has no published guarantee. Unknown messages are
   ignored; if the chat breaks after an update, start with `claude.rs` and its tests.
 - Every window starts its own viewer on a free port and sets `OCP_PORT`, so models,
@@ -151,4 +156,5 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
   `WAYLAND_DISPLAY` set to that socket's full path, and take pictures with
   `spectacle -b -n -f -o <file>` inside that session
   (`KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`). Buttons can be pressed through AT-SPI
-  when the app has `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`.
+  when the app has `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`, but that also reaches the
+  user's own CAD chat window: make sure it is closed first. `--ask` needs no AT-SPI.

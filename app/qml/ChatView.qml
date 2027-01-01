@@ -9,6 +9,8 @@ ColumnLayout {
     id: root
 
     required property Chat chat
+    /// Calls its argument with a description of the window, for Claude.
+    required property var describeWindow
 
     spacing: 0
 
@@ -17,7 +19,7 @@ ColumnLayout {
             return;
         const text = input.text;
         input.clear();
-        chat.send(text);
+        describeWindow(context => chat.send(text, context));
     }
 
     Connections {

@@ -34,8 +34,9 @@ pub mod qobject {
         #[qsignal]
         fn cleared(self: Pin<&mut Self>);
 
+        /// Send a message; `context` tells Claude what the window shows.
         #[qinvokable]
-        fn send(self: Pin<&mut Self>, text: &QString);
+        fn send(self: Pin<&mut Self>, text: &QString, context: &QString);
         #[qinvokable]
         fn stop(self: Pin<&mut Self>);
         /// Allow or decline what Claude asked for; `always` also stops it from asking again.
@@ -77,7 +78,7 @@ pub struct ChatRust {
 }
 
 impl qobject::Chat {
-    fn send(mut self: Pin<&mut Self>, text: &QString) {
+    fn send(mut self: Pin<&mut Self>, text: &QString, context: &QString) {
         let text = text.to_string();
         if self.busy || text.trim().is_empty() {
             return;
@@ -89,7 +90,7 @@ impl qobject::Chat {
             return self.add("error", &format!("Claude Code did not start: {error}"));
         }
         self.as_mut().set_busy(true);
-        self.write(&claude::user_message(text.trim()));
+        self.write(&claude::user_message(text.trim(), &context.to_string()));
     }
 
     fn start(mut self: Pin<&mut Self>) -> Result<(), String> {
@@ -98,6 +99,10 @@ impl qobject::Chat {
         }
         let mut command = host::login_command(&self.project);
         command.args(claude::ARGUMENTS);
+        if let Some(shared) = host::shared_folder() {
+            // The picture of the 3D view is there.
+            command.arg(format!("--add-dir={}", shared.display()));
+        }
         if !self.session.is_empty() {
             command.args(["--resume", &self.session]);
         }

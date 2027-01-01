@@ -22,6 +22,22 @@ Kirigami.ApplicationWindow {
         box.currentIndex = workshop.models.indexOf(workshop.model);
     }
 
+    /// Passes on what the user sees, so that Claude understands "this model".
+    function describeWindow(done) {
+        const lines = [`Open model: ${workshop.model === "" ? "none" : `models/${workshop.model}.py`}`,
+                       `Status: ${workshop.status}`];
+        if (workshop.failed)
+            lines.push("End of the log:", log.text.slice(-2000));
+        const file = workshop.viewFile();
+        const grabbing = workshop.viewerUrl.toString() !== "" && viewer.grabToImage(result => {
+            if (result.saveToFile(file))
+                lines.push(`Picture of the 3D view at this moment: ${file}`);
+            done(lines.join("\n"));
+        });
+        if (!grabbing)
+            done(lines.join("\n"));
+    }
+
     Workshop {
         id: workshop
         onLogged: line => log.append(line)
@@ -30,6 +46,18 @@ Kirigami.ApplicationWindow {
 
     Chat {
         id: chat
+    }
+
+    // Waits for the first model, so that Claude can see it too.
+    Timer {
+        id: firstMessageTimer
+        running: root.firstMessage !== "" && !workshop.status.endsWith("…")
+        interval: 1000
+        onTriggered: {
+            const text = root.firstMessage;
+            root.firstMessage = "";
+            root.describeWindow(context => chat.send(text, context));
+        }
     }
 
     Settings {
@@ -44,8 +72,6 @@ Kirigami.ApplicationWindow {
         if (settings.split)
             splitView.restoreState(settings.split);
         workshop.start(settings.model);
-        if (firstMessage)
-            chat.send(firstMessage);
     }
     onClosing: {
         settings.model = workshop.model;
@@ -208,6 +234,7 @@ Kirigami.ApplicationWindow {
                 Controls.SplitView.minimumWidth: Kirigami.Units.gridUnit * 15
 
                 WebEngineView {
+                    id: viewer
                     Controls.SplitView.fillHeight: true
                     Controls.SplitView.minimumHeight: Kirigami.Units.gridUnit * 10
                     backgroundColor: Kirigami.Theme.backgroundColor
@@ -250,6 +277,7 @@ Kirigami.ApplicationWindow {
 
             ChatView {
                 chat: chat
+                describeWindow: root.describeWindow
                 Controls.SplitView.preferredWidth: Kirigami.Units.gridUnit * 30
                 Controls.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
             }
