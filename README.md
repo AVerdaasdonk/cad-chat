@@ -1,87 +1,87 @@
-# 3D models with build123d
+# CAD chat
 
-## CAD chat
+Design 3D-printable parts by chatting with Claude, with the 3D model next to the chat.
 
-A KDE app to make models by chatting with Claude, with the 3D viewer next to the
-chat. It uses Claude Code, which must be installed and logged in on your system.
+![CAD chat with a 3D model on the left and the conversation on the right](docs/screenshot.png)
 
-### Installing
+Describe what you need and give the measurements. Claude writes the model as a short
+Python script with [build123d](https://build123d.readthedocs.io), the 3D view updates
+when the script is saved, and the exported STL opens in Bambu Studio for printing.
 
-    app/install.sh
+- **You can change everything.** A model is a script with its dimensions at the top.
+- **Claude knows what you see:** the open model, build errors and a picture of the 3D view.
+- **You stay in control.** The app shows what Claude wants to run or write, with buttons to
+  allow or decline it, unless your Claude Code settings already allow it. You start the
+  print yourself, in Bambu Studio.
 
-This builds the app as a Flatpak and installs it for your user, without sudo.
-Nothing is installed on the system itself. The first time takes longer, because
-Flatpak downloads the KDE runtime and SDK. Start CAD chat from the application
-menu, or with:
+CAD chat is a KDE app written in Rust and Kirigami, and packaged as a Flatpak.
 
-    flatpak run org.dutchsoftware.cadchat
+## What you need
 
-- **Updating:** run `app/install.sh` again after the code has changed, then
-  restart the app.
-- **On another computer:** `app/install.sh --bundle` packs the installed app into one
-  file. Copy it over and run `flatpak install --user cadchat.flatpak` there; nothing
-  has to be built. That computer also needs Claude Code (logged in) and
-  [uv](https://docs.astral.sh/uv/). To update it later, repeat these steps.
-- **Removing:** `app/install.sh --remove`. Your settings and chats stay in
-  `~/.var/app/org.dutchsoftware.cadchat`. The build files in
-  `~/.cache/cadchat-flatpak` can be deleted at any time.
-- **Moving to a newer Qt:** the app keeps its own Qt, separate from the system's.
-  In `app/org.dutchsoftware.cadchat.yml`, raise `runtime-version` and
-  `base-version` together, then run `app/install.sh` again. Check first that
-  Flathub has both versions: `flatpak remote-ls --user flathub -a --columns=ref |
-  grep -E 'org.kde.Sdk/|qtwebengine.BaseApp/'`.
+- Linux on a regular Intel or AMD PC (x86_64), with [Flatpak](https://flatpak.org/setup/).
+  It is made for and tested on KDE Plasma with Wayland.
+- [Claude Code](https://claude.com/claude-code), installed and logged in. The app uses your
+  own account, so its limits or costs apply.
+- [uv](https://docs.astral.sh/uv/), which sets up Python and the CAD libraries
+  (about 600 MB, downloaded once).
+- Optional: Bambu Studio as a Flatpak (`com.bambulab.BambuStudio`), to slice and print.
 
-### From your own Flatpak repository
+## Installing
 
-GitHub Actions builds each release, a server at home adds it to a signed Flatpak
-repository, and your PCs install and update from that. The server is kept
-separately, in `~/repository/flatpak-repo`.
+Download `cadchat-x86_64.flatpak` from the
+[releases](https://github.com/AVerdaasdonk/cad-chat/releases) and install it:
 
-**Releasing.** Raise `version` in `app/Cargo.toml`, run `app/check.sh update -p cadchat`
-so that `Cargo.lock` follows, commit and push. Then tag that commit:
+    flatpak install --user cadchat-x86_64.flatpak
 
-    git tag v0.4.0 && git push origin v0.4.0
+Or build it yourself. This needs no sudo and installs nothing on the system itself:
 
-`.github/workflows/flatpak.yml` attaches `cadchat-x86_64.flatpak` to a GitHub release.
-It refuses a tag that does not match `app/Cargo.toml`.
+    git clone https://github.com/AVerdaasdonk/cad-chat.git
+    cad-chat/app/install.sh
 
-**The server**, once: add `AVerdaasdonk/cad-chat:cadchat-x86_64.flatpak` to `SOURCES`,
-give its GitHub token read access to this repository, and restart the updater.
+To update, install the newer file, or run `git pull` and `app/install.sh` again.
+To remove the app, run `flatpak uninstall --user Software.Dutch.cad-chat`. Your settings
+and chats stay in `~/.var/app/Software.Dutch.cad-chat`.
 
-**Each PC**, with the address of your server:
+## Getting started
 
-    flatpak install --user http://nas.local:8080/org.dutchsoftware.cadchat.flatpakref
+1. Open CAD chat and choose **New Project…**. A project is a folder with your models, a few
+   tools and a guide for Claude.
+2. Using another printer than a Bambu Lab P1S? Change it under *Setup* in the project's
+   `AGENTS.md`, and change `PRINTER` and `PROCESS` in `tools/slice.py`.
+3. Describe a part, for example: *"A hook for a round 19 mm handlebar, to hang an extension
+   cable on."*
 
-If the PC already has the repository, `flatpak install --user home
-org.dutchsoftware.cadchat` also works. After that, `flatpak update` or Discover brings
-new versions. A PC that has the app from `install.sh` switches over with `flatpak
-install --user --reinstall home org.dutchsoftware.cadchat`; settings and chats stay.
+Measure twice, and print a small test piece before a part that has to fit something.
 
-### Projects
+**⋮ → Project Folder…** opens another project. This repository is one too, with a few
+example models in `models/`; run `uv sync` in it first.
 
-A project is a folder with your models, the tools and a guide for Claude.
-**⋮ → New Project…** makes an empty one. The app remembers which one is open;
-**⋮ → Project Folder…** opens another. To use a copy of this repository on another
-computer, run `uv sync` in it first.
+## Security and privacy
 
-Claude Code, Python and Bambu Studio run outside the Flatpak sandbox, so the app
-has permission to start programs on your system. The sandbox is therefore only a
-way to package the app, not a protection.
+- **The Flatpak sandbox does not protect your system here.** Claude Code, Python and Bambu
+  Studio run outside it, so the app has permission to start programs on your system. Read
+  what Claude asks before you allow it.
+- **Models are programs.** They run as soon as they are saved, so only open projects that
+  you trust.
+- Your messages, the open model's status and a picture of the 3D view go to Claude through
+  Claude Code. The app itself sends nothing elsewhere and keeps your chats on your PC.
 
 ## Without the app
 
-Start the viewer, then open http://127.0.0.1:3939/viewer in a browser:
+The models also work from a terminal, with the viewer in a browser:
 
-    uv run python -m ocp_viewer --host 127.0.0.1
+    uv run python -m ocp_viewer --host 127.0.0.1    # then open http://127.0.0.1:3939/viewer
+    uv run python watch.py                          # in a second terminal: builds on save
 
-Build a model (exports to `exports/` and updates the viewer):
+## Contributing
 
-    uv run python models/test_block.py
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building, checking and releasing. AI agents:
+see [AGENTS.md](AGENTS.md).
 
-Or re-run models automatically each time you save them (in a second terminal):
+## Licence
 
-    uv run python watch.py
+CAD chat is free software under the [GPL, version 3 or later](LICENSE). The licence does not
+cover the models that you make with it.
 
-Dimensions are at the top of each script in `models/`.
-
-AI agents: see `AGENTS.md` for the full workflow.
+This is an independent project, not affiliated with or endorsed by Anthropic, Bambu Lab, KDE
+or IKEA. Their names belong to their owners.

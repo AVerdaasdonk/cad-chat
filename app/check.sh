@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 
-id=org.dutchsoftware.cadchat
+id=Software.Dutch.cad-chat
 version=$(sed -n "s/^runtime-version: '\(.*\)'$/\1/p" "$id.yml")
 work=${XDG_CACHE_HOME:-$HOME/.cache}/cadchat-flatpak/check-$version
 if [ ! -e "$work/sdk/metadata" ]; then

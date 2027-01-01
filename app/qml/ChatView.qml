@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.dutchsoftware.cadchat
+import cadchat
 
 /// The conversation, and the place to type.
 ColumnLayout {
@@ -93,7 +93,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: entries.count === 0
-                icon.name: "org.dutchsoftware.cadchat"
+                icon.name: "Software.Dutch.cad-chat"
                 text: "What do you want to print?"
                 explanation: "Describe the object and its measurements. Claude makes the model and shows it here."
             }

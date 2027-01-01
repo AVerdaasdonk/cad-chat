@@ -7,6 +7,7 @@ The user looks at models in OCP CAD Viewer and prints them from Bambu Studio.
 ## Setup
 
 - Printer: Bambu Lab P1S, 0.4 mm standard-flow nozzle, Textured PEI plate.
+  For another printer, change this line, and `PRINTER` and `PROCESS` in `tools/slice.py`.
 - Bambu Studio is the flatpak `com.bambulab.BambuStudio`.
 - Python runs through `uv` with Python 3.12 (`.python-version`). The system
   Python may be too new for the CAD libraries. Use `uv run ...` and `uv add ...`.
@@ -111,7 +112,7 @@ hook test has been tried.
 ## CAD chat (`app/`)
 
 A Kirigami app with the viewer on the left and a chat with Claude Code on the
-right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
+right, packaged as the Flatpak `Software.Dutch.cad-chat`. Logic is in Rust
 (cxx-qt), the interface in QML. There is no C++.
 
 | Path in `app/` | Contents |
@@ -125,13 +126,13 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
 | `src/project.rs` | the project folder, models, exports, output of `watch.py` |
 | `src/qt.rs` | Qt and KDE calls that cxx-qt-lib lacks |
 | `qml/` | `Main.qml`, `ChatView.qml` and `RequestCard.qml` (permissions, questions) |
-| `org.dutchsoftware.cadchat.*` | manifest, menu entry and icon |
+| `Software.Dutch.cad-chat.*` | manifest, menu entry, app details and icon |
 
 - Install or update: `app/install.sh`. Check: `app/check.sh` (rustfmt, clippy and
   tests in the Flatpak SDK). `app/check.sh <arguments>` runs cargo there, for
   example `app/check.sh update`. Don't install packages on the host.
-- Releases: a tag `v<version>` that matches `app/Cargo.toml` makes GitHub Actions build a
-  release, which the user's Flatpak server then offers to their PCs. Only tag when asked.
+- Releases: a tag `v<version>` that matches `app/Cargo.toml` and the metainfo file makes
+  GitHub Actions build a release, which the user's Flatpak server then offers to their PCs. Only tag when asked.
 - New projects get `watch.py`, `tools/`, the Python files and this guide from here: see
   the manifest. Parts between `only this project` and `end` comments are left out.
 - Builds go to `~/.cache/cadchat-flatpak`, not to `app/target`: cargo hangs when it
@@ -157,7 +158,7 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
 - Keep `layer.enabled` on the WebEngineView. Without it, the view turns black when
   the page is idle and the chat changes (seen with Qt 6.11).
 - Debug output: `flatpak run --env=CADCHAT_DEBUG=1 --env=QT_FORCE_STDERR_LOGGING=1
-  org.dutchsoftware.cadchat`. `--ask "text"` sends a message at the start.
+  Software.Dutch.cad-chat`. `--ask "text"` sends a message at the start.
 - Test without disturbing the desktop: run `kwin_wayland --virtual --socket <name>`
   in `dbus-run-session` with its own `XDG_RUNTIME_DIR`, start the app with
   `WAYLAND_DISPLAY` set to that socket's full path, and take pictures with

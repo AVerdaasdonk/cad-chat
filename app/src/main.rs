@@ -18,7 +18,7 @@ use std::net::TcpListener;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
-pub const APP_ID: &str = "org.dutchsoftware.cadchat";
+pub const APP_ID: &str = "Software.Dutch.cad-chat";
 
 static PORT: OnceLock<u16> = OnceLock::new();
 
@@ -67,6 +67,6 @@ fn main() -> ExitCode {
     engine.pin_mut().set_initial_properties(&properties);
     engine
         .pin_mut()
-        .load(&QUrl::from("qrc:/qt/qml/org/dutchsoftware/cadchat/qml/Main.qml"));
+        .load(&QUrl::from("qrc:/qt/qml/cadchat/qml/Main.qml"));
     ExitCode::from(u8::try_from(app.pin_mut().exec()).unwrap_or(1))
 }

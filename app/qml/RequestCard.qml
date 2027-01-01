@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.dutchsoftware.cadchat
+import cadchat
 
 /// What Claude is waiting for: permission to do something, or answers to questions.
 Kirigami.AbstractCard {

@@ -4,7 +4,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.dutchsoftware.cadchat
+import cadchat
 
 /// Asks for the name and place of a new project.
 Kirigami.Dialog {

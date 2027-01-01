@@ -5,7 +5,7 @@ fn main() {
     // Not with qt_module: that only looks next to the rest of Qt, and a Flatpak has it in /app.
     println!("cargo::rustc-link-lib=Qt6WebEngineQuick");
 
-    let module = QmlModule::new("org.dutchsoftware.cadchat").qml_files([
+    let module = QmlModule::new("cadchat").qml_files([
         "qml/Main.qml",
         "qml/ChatView.qml",
         "qml/NewProjectDialog.qml",

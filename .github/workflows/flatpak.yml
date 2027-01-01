@@ -1,5 +1,5 @@
 # Builds the CAD chat Flatpak when a version tag (v1.2.3) is pushed and attaches it to a release.
-# The Flatpak repository at home fetches it from there; see the README.
+# See CONTRIBUTING.md.
 name: Flatpak
 
 on:
@@ -12,8 +12,8 @@ permissions:
   contents: write
 
 env:
-  MANIFEST: app/org.dutchsoftware.cadchat.yml
-  APP_ID: org.dutchsoftware.cadchat
+  MANIFEST: app/Software.Dutch.cad-chat.yml
+  APP_ID: Software.Dutch.cad-chat
   BUNDLE: cadchat-x86_64.flatpak
 
 jobs:
@@ -29,6 +29,10 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -n1)
           if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
               echo "::error::Tag $GITHUB_REF_NAME does not match version $version in app/Cargo.toml"
+              exit 1
+          fi
+          if ! grep -q "<release version=\"$version\"" app/Software.Dutch.cad-chat.metainfo.xml; then
+              echo "::error::Version $version is missing in app/Software.Dutch.cad-chat.metainfo.xml"
               exit 1
           fi
 

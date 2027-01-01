@@ -5,7 +5,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtWebEngine
 import org.kde.kirigami as Kirigami
-import org.dutchsoftware.cadchat
+import cadchat
 
 Kirigami.ApplicationWindow {
     id: root

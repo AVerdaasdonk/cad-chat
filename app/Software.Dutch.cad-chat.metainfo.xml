@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>Software.Dutch.cad-chat</id>
+  <name>CAD chat</name>
+  <summary>Design 3D-printable parts by chatting with Claude</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="software.dutch">
+    <name>Dutch.Software</name>
+  </developer>
+  <description>
+    <p>Describe the part that you need and give its measurements. Claude writes the model as a short Python script, and the 3D view next to the chat updates when the script is saved. The result opens in Bambu Studio for printing.</p>
+    <p>CAD chat needs Claude Code, installed and logged in, and uv for Python. Both run outside the sandbox. It is not affiliated with Anthropic or Bambu Lab.</p>
+  </description>
+  <launchable type="desktop-id">Software.Dutch.cad-chat.desktop</launchable>
+  <url type="homepage">https://github.com/AVerdaasdonk/cad-chat</url>
+  <url type="bugtracker">https://github.com/AVerdaasdonk/cad-chat/issues</url>
+  <url type="vcs-browser">https://github.com/AVerdaasdonk/cad-chat</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The 3D model next to the chat</caption>
+      <image>https://raw.githubusercontent.com/AVerdaasdonk/cad-chat/main/docs/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.3.1" date="2027-01-01">
+      <description>
+        <p>First public release. The app's ID is now Software.Dutch.cad-chat.</p>
+      </description>
+    </release>
+  </releases>
+</component>

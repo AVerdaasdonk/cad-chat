@@ -196,7 +196,7 @@ pub fn describe(tool: &str, input: &Value, project: &Path) -> String {
         "Bash" => format!("Run: {}", first(&["description", "command"])),
         "Write" => format!("Write {}", file()),
         "Edit" | "NotebookEdit" => format!("Edit {}", file()),
-        "Read" if file().contains("/org.dutchsoftware.cadchat/view-") => "Look at the 3D view".to_owned(),
+        "Read" if file().contains(&format!("/{}/view-", crate::APP_ID)) => "Look at the 3D view".to_owned(),
         "Read" => format!("Read {}", file()),
         "WebSearch" => format!("Search the web: {}", first(&["query"])),
         "WebFetch" => format!("Open {}", first(&["url"])),

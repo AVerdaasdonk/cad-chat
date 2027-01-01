@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 
-id=org.dutchsoftware.cadchat
+id=Software.Dutch.cad-chat
 # Not in target/: cargo hangs when it finds this there.
 work=${XDG_CACHE_HOME:-$HOME/.cache}/cadchat-flatpak
 
