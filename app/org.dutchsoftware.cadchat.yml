@@ -1,0 +1,52 @@
+# Builds CAD chat as a Flatpak, so that it keeps its own Qt. See the README.
+id: org.dutchsoftware.cadchat
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+# QtWebEngine, for the 3D viewer.
+base: io.qt.qtwebengine.BaseApp
+base-version: '6.11'
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: cadchat
+
+finish-args:
+  # Also reaches the viewer, which listens on 127.0.0.1.
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Lists the models and STL files. Only programs on the host write there.
+  - --filesystem=home:ro
+  # Unusual: starts programs outside the sandbox. Claude Code, the project's Python and
+  # Bambu Studio are on the host. This means that the sandbox does not protect the host.
+  - --talk-name=org.freedesktop.Flatpak
+
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+
+modules:
+  - name: cadchat
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      # Flathub would want the crates listed as sources instead.
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/cadchat/cargo
+        # QtWebEngine comes from the base app, not from the SDK.
+        CPLUS_INCLUDE_PATH: /app/include
+        LIBRARY_PATH: /app/lib
+    build-commands:
+      - cargo build --release --locked -j "$FLATPAK_BUILDER_N_JOBS"
+      - install -Dm755 target/release/cadchat -t /app/bin
+      - install -Dm644 org.dutchsoftware.cadchat.desktop -t /app/share/applications
+      - install -Dm644 org.dutchsoftware.cadchat.svg -t /app/share/icons/hicolor/scalable/apps
+    sources:
+      - type: dir
+        path: .
+        skip:
+          - target
+          - .git

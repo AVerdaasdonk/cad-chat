@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CAD chat
+GenericName=3D Model Designer
+Comment=Easily chat with an LLM to create CAD models for 3D printing
+Exec=cadchat
+Icon=org.dutchsoftware.cadchat
+Categories=Qt;KDE;Graphics;3DGraphics;Engineering;
+Keywords=3D;print;model;CAD;AI;
+StartupNotify=true

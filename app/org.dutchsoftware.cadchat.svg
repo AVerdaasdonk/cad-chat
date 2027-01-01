@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A speech bubble with a printable block in it. -->
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a7bf0"/>
+      <stop offset="1" stop-color="#3040a8"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 20 H192 A48 48 0 0 1 240 68 V156 A48 48 0 0 1 192 204 H120 L72 246 V204 H64 A48 48 0 0 1 16 156 V68 A48 48 0 0 1 64 20 Z" fill="#232e78"/>
+  <path d="M64 12 H192 A48 48 0 0 1 240 60 V148 A48 48 0 0 1 192 196 H120 L72 238 V196 H64 A48 48 0 0 1 16 148 V60 A48 48 0 0 1 64 12 Z" fill="url(#back)"/>
+  <path d="M128 40 L184 72 L128 104 L72 72 Z" fill="#ffd27a"/>
+  <path d="M72 72 L128 104 V168 L72 136 Z" fill="#f7a325"/>
+  <path d="M184 72 L128 104 V168 L184 136 Z" fill="#d97f0d"/>
+</svg>

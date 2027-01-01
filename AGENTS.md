@@ -21,13 +21,17 @@ The user looks at models in OCP CAD Viewer and prints them from Bambu Studio.
 | `watch.py` | re-runs a model when it is saved |
 | `tools/check_stl.py` | size, plate contact, overhangs, preview picture |
 | `tools/slice.py` | slices an STL, reports grams and minutes |
+| `tools/run_model.py` | runs a model, fits the camera when it is another model |
+| `app/` | CAD chat, the KDE app with the viewer and a chat (Rust and QML, as a Flatpak) |
 
 ## Workflow
 
 1. **Get real measurements.** Ask for what the fit depends on. Question
    implausible numbers (mm or cm, diameter or circumference, new or used roll).
    Never present a guess as a measurement; mark placeholders in the script.
-2. **Start the viewer and watcher** as background processes, if not running:
+2. **Start the viewer and watcher** as background processes, if not running.
+   Skip this when `OCP_PORT` is set: you are then running inside CAD chat, which
+   already has both, and models you run are shown in that window.
 
        uv run python -m ocp_viewer --host 127.0.0.1
        uv run python -u watch.py
@@ -100,12 +104,51 @@ hook test has been tried.
   changes, so have the user enter them in the panel too.
 - "High Flow" in Bambu Studio is a nozzle type, not a filament setting.
 
-## Idea: KDE app with viewer and chat
+- The viewer serves one page at a time. If a model doesn't appear, another browser
+  tab may have taken over the connection.
 
-Not started and nothing decided. Goal: one window with the model next to an AI chat.
+## CAD chat (`app/`)
 
-- The viewer is a local web page, so a Qt WebEngine view can show it.
-- The chat could be an embedded terminal running `claude` in this folder
-  (simplest), or an own chat panel on top of the Claude Agent SDK.
-- The app would start and stop the viewer and `watch.py`, and re-run the current
-  model once the page has loaded, because the viewer doesn't show earlier models.
+A Kirigami app with the viewer on the left and a chat with Claude Code on the
+right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
+(cxx-qt), the interface in QML. There is no C++.
+
+| Path in `app/` | Contents |
+|---|---|
+| `src/workshop.rs` | QML object for the models: viewer, watcher, builds, exports |
+| `src/chat.rs` | QML object for the conversation |
+| `src/claude.rs` | the messages of Claude Code's `stream-json` mode |
+| `src/chats.rs` | earlier chats, as JSON files in the app's data folder |
+| `src/host.rs` | starts programs on the host with `flatpak-spawn` |
+| `src/helper.rs` | background programs that stop with the app |
+| `src/project.rs` | the project folder, models, exports, output of `watch.py` |
+| `src/qt.rs` | Qt and KDE calls that cxx-qt-lib lacks |
+| `qml/` | `Main.qml`, `ChatView.qml` and `RequestCard.qml` (permissions, questions) |
+| `org.dutchsoftware.cadchat.*` | manifest, menu entry and icon |
+
+- Install or update: `app/install.sh`. Check: `app/check.sh` (rustfmt, clippy and
+  tests in the Flatpak SDK). `app/check.sh <arguments>` runs cargo there, for
+  example `app/check.sh update`. Don't install packages on the host.
+- Builds go to `~/.cache/cadchat-flatpak`, not to `app/target`: cargo hangs when it
+  finds the builder's folders there.
+- Claude Code, the project's Python and Bambu Studio run on the host. Start them
+  through `host::command`: its `--watch-bus` stops them when the app ends, also
+  after a crash. Host process IDs mean nothing inside the sandbox.
+- The sandbox can only read the home folder. Share files with the host in
+  `host::shared_folder()`.
+- The Claude Code message format has no published guarantee. Unknown messages are
+  ignored; if the chat breaks after an update, start with `claude.rs` and its tests.
+- Every window starts its own viewer on a free port and sets `OCP_PORT`, so models,
+  the watcher and the chat use that window.
+- The app waits until the page has registered with the viewer (an `L:` message)
+  before it sends the first model. Don't replace this with a fixed delay.
+- Keep `layer.enabled` on the WebEngineView. Without it, the view turns black when
+  the page is idle and the chat changes (seen with Qt 6.11).
+- Debug output: `flatpak run --env=CADCHAT_DEBUG=1 --env=QT_FORCE_STDERR_LOGGING=1
+  org.dutchsoftware.cadchat`. `--ask "text"` sends a message at the start.
+- Test without disturbing the desktop: run `kwin_wayland --virtual --socket <name>`
+  in `dbus-run-session` with its own `XDG_RUNTIME_DIR`, start the app with
+  `WAYLAND_DISPLAY` set to that socket's full path, and take pictures with
+  `spectacle -b -n -f -o <file>` inside that session
+  (`KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`). Buttons can be pressed through AT-SPI
+  when the app has `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`.

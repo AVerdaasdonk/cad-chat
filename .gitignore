@@ -9,3 +9,5 @@ exports/*.step
 # Bambu Studio projects contain the Bambu Lab user ID: never commit them
 *.3mf
 exports/sliced/
+app/target/
+app/.qmlls.ini
