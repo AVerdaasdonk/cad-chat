@@ -141,6 +141,8 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
   the 3D view in `host::shared_folder()`. The user doesn't see this block.
 - Claude opens another model in the viewer with `touch models/<name>.py`; the watcher
   does the rest. That command is allowed without asking.
+- The model picker lists what Claude Code answers to an `initialize` request, without
+  the older versions, and switches with `set_model`. Don't hard-code model names.
 - The Claude Code message format has no published guarantee. Unknown messages are
   ignored; if the chat breaks after an update, start with `claude.rs` and its tests.
 - Every window starts its own viewer on a free port and sets `OCP_PORT`, so models,

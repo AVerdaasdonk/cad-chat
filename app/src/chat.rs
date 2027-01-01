@@ -25,6 +25,9 @@ pub mod qobject {
         #[qproperty(bool, busy)]
         /// What Claude is waiting for, as JSON; empty if nothing.
         #[qproperty(QString, request)]
+        /// The models to choose from, as JSON; empty until Claude Code has told them.
+        #[qproperty(QString, models)]
+        #[qproperty(QString, model)]
         type Chat = super::ChatRust;
 
         #[qsignal]
@@ -34,6 +37,13 @@ pub mod qobject {
         #[qsignal]
         fn cleared(self: Pin<&mut Self>);
 
+        /// Start Claude Code already, to learn which models there are.
+        #[qinvokable]
+        fn prepare(self: Pin<&mut Self>);
+        /// Use another model from the next message on.
+        #[qinvokable]
+        #[cxx_name = "chooseModel"]
+        fn choose_model(self: Pin<&mut Self>, model: &QString);
         /// Send a message; `context` tells Claude what the window shows.
         #[qinvokable]
         fn send(self: Pin<&mut Self>, text: &QString, context: &QString);
@@ -62,6 +72,8 @@ pub mod qobject {
 pub struct ChatRust {
     busy: bool,
     request: QString,
+    models: QString,
+    model: QString,
 
     claude: Option<Helper>,
     /// Counts Claude processes, to ignore messages from one that has been replaced
@@ -78,6 +90,18 @@ pub struct ChatRust {
 }
 
 impl qobject::Chat {
+    fn prepare(mut self: Pin<&mut Self>) {
+        if self.claude.is_none() && project::load().is_some() {
+            // A failure is reported when the user sends a message.
+            let _ = self.as_mut().start();
+        }
+    }
+
+    fn choose_model(mut self: Pin<&mut Self>, model: &QString) {
+        self.as_mut().set_model(model.clone());
+        self.write(&claude::set_model(&model.to_string()));
+    }
+
     fn send(mut self: Pin<&mut Self>, text: &QString, context: &QString) {
         let text = text.to_string();
         if self.busy || text.trim().is_empty() {
@@ -133,10 +157,17 @@ impl qobject::Chat {
             },
         )
         .map_err(|error| error.to_string())?;
-        let mut state = self.rust_mut();
-        state.number = number;
-        state.problem.clear();
-        state.claude = Some(helper);
+        {
+            let mut state = self.as_mut().rust_mut();
+            state.number = number;
+            state.problem.clear();
+            state.claude = Some(helper);
+        }
+        self.as_mut().write(&claude::initialize());
+        let model = self.model().to_string();
+        if !model.is_empty() && model != claude::DEFAULT_MODEL {
+            self.write(&claude::set_model(&model));
+        }
         Ok(())
     }
 
@@ -178,6 +209,14 @@ impl qobject::Chat {
                 self.show_request();
             }
             Event::Unsupported(id) => self.write(&claude::unsupported(&id)),
+            Event::Models(models) => {
+                let models = serde_json::to_string(&models).unwrap_or_default();
+                self.set_models(QString::from(&models));
+            }
+            Event::ModelRefused(reason) => {
+                self.as_mut().set_model(QString::from(claude::DEFAULT_MODEL));
+                self.add("error", &format!("{reason}. Using the default model."));
+            }
             Event::Done(error) => {
                 if self.stopping {
                     self.as_mut().add("tool", "Stopped");
@@ -293,6 +332,8 @@ impl qobject::Chat {
             let number = state.number + 1;
             *state = ChatRust {
                 number,
+                models: state.models.clone(),
+                model: state.model.clone(),
                 ..Default::default()
             };
         }

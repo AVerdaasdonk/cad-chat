@@ -126,7 +126,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.margins: Kirigami.Units.smallSpacing
 
         Controls.ScrollView {
@@ -148,12 +148,51 @@ ColumnLayout {
                 }
             }
         }
-        Controls.Button {
-            text: root.chat.busy ? "Stop" : "Send"
-            icon.name: root.chat.busy ? "media-playback-stop" : "document-send"
-            enabled: root.chat.busy || input.text.trim() !== ""
-            Layout.alignment: Qt.AlignBottom
-            onClicked: root.chat.busy ? root.chat.stop() : root.send()
+        RowLayout {
+            Controls.ComboBox {
+                id: modelPicker
+                readonly property string chosen: root.chat.model
+
+                Accessible.name: "Claude model"
+                // For screen readers: Qt gives these no press action itself.
+                Accessible.onPressAction: popup.open()
+                flat: true
+                // Only between messages: Claude can't change halfway through an answer.
+                enabled: count > 0 && !root.chat.busy
+                model: root.chat.models === "" ? [] : JSON.parse(root.chat.models)
+                textRole: "name"
+                valueRole: "value"
+                implicitContentWidthPolicy: Controls.ComboBox.WidestText
+                popup.width: Kirigami.Units.gridUnit * 20
+                delegate: Controls.ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    text: modelData.name
+                    Accessible.onPressAction: click()
+                    highlighted: modelPicker.highlightedIndex === index
+                    contentItem: Kirigami.TitleSubtitle {
+                        title: modelData.name
+                        subtitle: modelData.description
+                        selected: highlighted
+                    }
+                }
+                function select() {
+                    currentIndex = indexOfValue(chosen);
+                }
+                onChosenChanged: select()
+                onModelChanged: Qt.callLater(select)
+                onActivated: root.chat.chooseModel(currentValue)
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            Controls.Button {
+                text: root.chat.busy ? "Stop" : "Send"
+                icon.name: root.chat.busy ? "media-playback-stop" : "document-send"
+                enabled: root.chat.busy || input.text.trim() !== ""
+                onClicked: root.chat.busy ? root.chat.stop() : root.send()
+            }
         }
     }
 }

@@ -46,6 +46,8 @@ Kirigami.ApplicationWindow {
 
     Chat {
         id: chat
+        model: settings.chatModel
+        onModelChanged: settings.chatModel = model
     }
 
     // Waits for the first model, so that Claude can see it too.
@@ -65,6 +67,7 @@ Kirigami.ApplicationWindow {
         property alias width: root.width
         property alias height: root.height
         property string model
+        property string chatModel: "default"
         property var split
     }
 
@@ -72,6 +75,7 @@ Kirigami.ApplicationWindow {
         if (settings.split)
             splitView.restoreState(settings.split);
         workshop.start(settings.model);
+        chat.prepare();
     }
     onClosing: {
         settings.model = workshop.model;
@@ -85,8 +89,10 @@ Kirigami.ApplicationWindow {
             const problem = workshop.chooseProject(selectedFolder);
             if (problem)
                 root.showPassiveNotification(problem, "long");
-            else
+            else {
                 chat.reset();
+                chat.prepare();
+            }
         }
     }
 

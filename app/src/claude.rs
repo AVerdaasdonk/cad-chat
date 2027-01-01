@@ -1,5 +1,6 @@
 //! The messages that Claude Code exchanges in its "stream-json" mode.
 
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -40,8 +41,19 @@ pub enum Event {
     Cancelled(String),
     /// A request that this app doesn't know.
     Unsupported(String),
+    /// The models to choose from
+    Models(Vec<Model>),
+    /// Claude Code can't use the chosen model, and why
+    ModelRefused(String),
     /// Claude has finished its turn, perhaps with an error.
     Done(Option<String>),
+}
+
+#[derive(Debug, PartialEq, Clone, Serialize)]
+pub struct Model {
+    pub value: String,
+    pub name: String,
+    pub description: String,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -84,6 +96,7 @@ pub fn parse(line: &str, project: &Path) -> Option<Vec<Event>> {
                 _ => None,
             })
             .collect(),
+        "control_response" => control_response(&message["response"]).into_iter().collect(),
         "control_request" => vec![control_request(&message)],
         "control_cancel_request" => vec![Event::Cancelled(text(&message, "request_id"))],
         "result" => {
@@ -108,6 +121,40 @@ fn stream_event(event: &Value) -> Option<Event> {
         }
         _ => None,
     }
+}
+
+fn control_response(response: &Value) -> Option<Event> {
+    match response["request_id"].as_str()? {
+        INITIALIZE => Some(Event::Models(models(response["response"]["models"].as_array()?))),
+        SET_MODEL if response["subtype"] == "error" => Some(Event::ModelRefused(text(response, "error"))),
+        _ => None,
+    }
+}
+
+/// The current models, without the older versions that Claude Code marks as "overflow".
+fn models(all: &[Value]) -> Vec<Model> {
+    let current: Vec<_> = all.iter().filter(|model| model["overflow"] != true).collect();
+    let mut found = Vec::new();
+    for (index, model) in current.iter().enumerate() {
+        let same = |other: &&&Value| other["resolvedModel"] == model["resolvedModel"];
+        // The default is also in the list under its own name; show it once, with that name.
+        if model["resolvedModel"].is_string() && current[..index].iter().any(|other| same(&other)) {
+            continue;
+        }
+        let twin = current[index + 1..]
+            .iter()
+            .find(same)
+            .filter(|_| model["value"] == DEFAULT_MODEL);
+        found.push(Model {
+            value: text(model, "value"),
+            name: match twin {
+                Some(twin) => format!("{} (default)", text(twin, "displayName")),
+                None => text(model, "displayName"),
+            },
+            description: text(twin.unwrap_or(model), "description"),
+        });
+    }
+    found
 }
 
 fn control_request(message: &Value) -> Event {
@@ -179,6 +226,22 @@ pub fn user_message(text: &str, context: &str) -> String {
         _ => format!("<cad-chat>\n{context}\n</cad-chat>\n\n{text}"),
     };
     json!({"type": "user", "message": {"role": "user", "content": text}}).to_string()
+}
+
+pub const DEFAULT_MODEL: &str = "default";
+const INITIALIZE: &str = "cadchat-initialize";
+const SET_MODEL: &str = "cadchat-model";
+
+/// The answer to this lists the models.
+pub fn initialize() -> String {
+    json!({"type": "control_request", "request_id": INITIALIZE, "request": {"subtype": "initialize"}})
+        .to_string()
+}
+
+pub fn set_model(model: &str) -> String {
+    json!({"type": "control_request", "request_id": SET_MODEL,
+           "request": {"subtype": "set_model", "model": model}})
+    .to_string()
 }
 
 pub fn interrupt(number: u64) -> String {
@@ -327,6 +390,35 @@ mod tests {
             content(user_message("hi", "Model: a")),
             "<cad-chat>\nModel: a\n</cad-chat>\n\nhi"
         );
+    }
+
+    #[test]
+    fn lists_models() {
+        let model = |value: &str, id: &str, name: &str| json!({"value": value, "resolvedModel": id, "displayName": name, "description": value});
+        let mut old = model("opus-5", "o5", "Opus 5");
+        old["overflow"] = json!(true);
+        let all = json!([
+            model("default", "o6", "Default (recommended)"),
+            model("opus", "o6", "Opus 6"),
+            model("haiku", "h6", "Haiku 6"),
+            old
+        ]);
+        let answer = |id, response: Value| {
+            events(json!({"type": "control_response", "response":
+                {"subtype": "success", "request_id": id, "response": response}}))
+        };
+        let [Event::Models(found)] = &answer(INITIALIZE, json!({"models": all}))[..] else {
+            panic!("no models")
+        };
+        let found: Vec<_> = found
+            .iter()
+            .map(|m| (m.value.as_str(), m.name.as_str()))
+            .collect();
+        assert_eq!(found, [("default", "Opus 6 (default)"), ("haiku", "Haiku 6")]);
+        assert!(answer(SET_MODEL, Value::Null).is_empty());
+        let refused = json!({"type": "control_response", "response":
+            {"subtype": "error", "request_id": SET_MODEL, "error": "not found"}});
+        assert_eq!(events(refused), [Event::ModelRefused("not found".into())]);
     }
 
     #[test]
