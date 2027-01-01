@@ -16,6 +16,11 @@ pub fn is_project(dir: &Path) -> bool {
     dir.join("watch.py").is_file() && dir.join("models").is_dir()
 }
 
+/// Whether a new project can have this name.
+pub fn is_folder_name(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\0'])
+}
+
 /// The chosen project folder, if it is still usable. install.sh makes the first choice.
 pub fn load() -> Option<PathBuf> {
     let folder = PathBuf::from(fs::read_to_string(setting()?).ok()?.trim_end_matches('\n'));
@@ -108,6 +113,14 @@ mod tests {
             "Size: 4 x 2",
         ] {
             assert_eq!(watcher_event(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn checks_names() {
+        assert!(is_folder_name("Keuken spullen é"));
+        for bad in ["", ".", "..", ".hidden", "a/b", "../a"] {
+            assert!(!is_folder_name(bad), "{bad}");
         }
     }
 

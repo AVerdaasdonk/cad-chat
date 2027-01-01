@@ -7,7 +7,7 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{CaseSensitivity, QString, QStringList, QUrl};
 use std::net::TcpStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -33,6 +33,7 @@ pub mod qobject {
         #[qproperty(QString, viewer_url, cxx_name = "viewerUrl")]
         /// Empty if no usable project folder has been chosen
         #[qproperty(QString, project)]
+        #[qproperty(bool, creating)]
         type Workshop = super::WorkshopRust;
 
         #[qsignal]
@@ -66,6 +67,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "chooseProject"]
         fn choose_project(self: Pin<&mut Self>, folder: &QUrl) -> QString;
+        /// Make an empty project in a new folder and use it. Returns what is wrong, or nothing;
+        /// the work itself goes on in the background.
+        #[qinvokable]
+        #[cxx_name = "createProject"]
+        fn create_project(self: Pin<&mut Self>, location: &QUrl, name: &QString) -> QString;
     }
 
     impl cxx_qt::Threading for Workshop {}
@@ -79,6 +85,7 @@ pub struct WorkshopRust {
     failed: bool,
     viewer_url: QString,
     project: QString,
+    creating: bool,
 
     viewer: Option<Helper>,
     /// Counts viewers, for the same reason as build_number
@@ -87,7 +94,24 @@ pub struct WorkshopRust {
     builder: Option<Helper>,
     /// Counts builds, to ignore the result of one that has been replaced
     build_number: u64,
+    creator: Option<Helper>,
+    /// The last line of the creator, usually the reason of a failure
+    creator_said: String,
 }
+
+/// Makes a project on the host: $1 is the template, $2 the new folder. Leaves nothing behind
+/// if it fails.
+const CREATE: &str = r#"
+set -e
+command -v uv >/dev/null || { echo "uv is not installed (https://docs.astral.sh/uv/)"; exit 1; }
+mkdir -- "$2"
+trap '[ -n "$done" ] || rm -rf -- "$2"' EXIT
+trap 'exit 1' TERM INT HUP
+cp -rT -- "$1" "$2"
+cd -- "$2"
+uv sync --no-progress
+done=1
+"#;
 
 impl Drop for WorkshopRust {
     fn drop(&mut self) {
@@ -115,14 +139,16 @@ impl qobject::Workshop {
         self.start_viewer();
     }
 
-    fn choose_project(mut self: Pin<&mut Self>, folder: &QUrl) -> QString {
+    fn choose_project(self: Pin<&mut Self>, folder: &QUrl) -> QString {
         let folder = PathBuf::from(folder.to_local_file().unwrap_or_default().to_string());
-        if !project::is_project(&folder) {
-            return QString::from("This folder has no watch.py and models folder.");
+        QString::from(&self.use_project(&folder).err().unwrap_or_default())
+    }
+
+    fn use_project(mut self: Pin<&mut Self>, folder: &Path) -> Result<(), String> {
+        if !project::is_project(folder) {
+            return Err("This folder has no watch.py and models folder.".into());
         }
-        if let Err(error) = project::save(&folder) {
-            return QString::from(&format!("The choice could not be saved: {error}"));
-        }
+        project::save(folder).map_err(|error| format!("The choice could not be saved: {error}"))?;
         {
             let mut state = self.as_mut().rust_mut();
             state.build_number += 1;
@@ -133,7 +159,69 @@ impl qobject::Workshop {
         }
         self.as_mut().set_viewer_url(QString::default());
         self.start(&QString::default());
+        Ok(())
+    }
+
+    fn create_project(mut self: Pin<&mut Self>, location: &QUrl, name: &QString) -> QString {
+        let location = PathBuf::from(location.to_local_file().unwrap_or_default().to_string());
+        let name = name.to_string().trim().to_owned();
+        if !project::is_folder_name(&name) {
+            return QString::from("Choose a name without slashes that doesn't start with a dot.");
+        }
+        let folder = location.join(&name);
+        if folder.exists() {
+            return QString::from(&format!("{} already exists.", folder.display()));
+        }
+        // The host can't see /app, so hand over the template in the shared folder.
+        let Some(template) = host::shared_folder().map(|f| f.join(format!("template-{}", port()))) else {
+            return QString::from("There is no folder to share files with the host.");
+        };
+        let copied = Command::new("cp")
+            .args(["-rT", "/app/share/cadchat/template"])
+            .arg(&template)
+            .status();
+        if !copied.is_ok_and(|status| status.success()) {
+            return QString::from("The files for a new project could not be copied.");
+        }
+
+        let mut command = host::login_command(&location);
+        command
+            .args(["bash", "-c", CREATE, "bash"])
+            .args([&template, &folder]);
+        let (lines, ended) = (self.qt_thread(), self.qt_thread());
+        let creator = Helper::start(
+            command,
+            move |line| {
+                let _ = lines.queue(move |mut workshop| {
+                    workshop.as_mut().log(&line);
+                    workshop.rust_mut().creator_said = line;
+                });
+            },
+            move |ok| {
+                let _ = ended.queue(move |workshop| workshop.project_created(&folder, &template, ok));
+            },
+        );
+        match creator {
+            Ok(creator) => self.as_mut().rust_mut().creator = Some(creator),
+            Err(error) => return QString::from(&format!("The project could not be created: {error}")),
+        }
+        self.as_mut().set_creating(true);
+        self.report(&format!("Creating {name}…"), false);
         QString::default()
+    }
+
+    fn project_created(mut self: Pin<&mut Self>, folder: &Path, template: &Path, ok: bool) {
+        let _ = std::fs::remove_dir_all(template);
+        self.as_mut().rust_mut().creator = None;
+        self.as_mut().set_creating(false);
+        let problem = if ok {
+            self.as_mut().use_project(folder).err()
+        } else {
+            Some(self.creator_said.clone())
+        };
+        if let Some(problem) = problem {
+            self.report(&format!("The project was not created: {problem}"), true);
+        }
     }
 
     fn folder(&self) -> PathBuf {

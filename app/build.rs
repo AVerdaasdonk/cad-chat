@@ -8,6 +8,7 @@ fn main() {
     let module = QmlModule::new("org.dutchsoftware.cadchat").qml_files([
         "qml/Main.qml",
         "qml/ChatView.qml",
+        "qml/NewProjectDialog.qml",
         "qml/RequestCard.qml",
     ]);
     let builder = CxxQtBuilder::new_qml_module(module).files(["src/chat.rs", "src/qt.rs", "src/workshop.rs"]);

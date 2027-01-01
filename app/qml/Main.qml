@@ -2,6 +2,7 @@ import QtCore
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import QtWebEngine
 import org.kde.kirigami as Kirigami
 import org.dutchsoftware.cadchat
@@ -17,6 +18,10 @@ Kirigami.ApplicationWindow {
     height: Kirigami.Units.gridUnit * 48
     minimumWidth: Kirigami.Units.gridUnit * 40
     minimumHeight: Kirigami.Units.gridUnit * 25
+
+    function folderUrl(path) {
+        return "file://" + encodeURI(path);
+    }
 
     function selectModel(box) {
         box.currentIndex = workshop.models.indexOf(workshop.model);
@@ -42,6 +47,11 @@ Kirigami.ApplicationWindow {
         id: workshop
         onLogged: line => log.append(line)
         onFailedChanged: if (failed) logAction.checked = true
+        // A chat belongs to one project.
+        onProjectChanged: {
+            chat.reset();
+            chat.prepare();
+        }
     }
 
     Chat {
@@ -75,7 +85,6 @@ Kirigami.ApplicationWindow {
         if (settings.split)
             splitView.restoreState(settings.split);
         workshop.start(settings.model);
-        chat.prepare();
     }
     onClosing: {
         settings.model = workshop.model;
@@ -85,16 +94,17 @@ Kirigami.ApplicationWindow {
     FolderDialog {
         id: folderDialog
         title: "Choose the project folder"
-        currentFolder: workshop.project === "" ? "" : "file://" + encodeURI(workshop.project)
+        currentFolder: workshop.project === "" ? "" : root.folderUrl(workshop.project)
         onAccepted: {
             const problem = workshop.chooseProject(selectedFolder);
             if (problem)
                 root.showPassiveNotification(problem, "long");
-            else {
-                chat.reset();
-                chat.prepare();
-            }
         }
+    }
+
+    NewProjectDialog {
+        id: newProjectDialog
+        workshop: workshop
     }
 
     Controls.Menu {
@@ -208,10 +218,17 @@ Kirigami.ApplicationWindow {
                 }
             },
             Kirigami.Action {
+                text: "New Project…"
+                icon.name: "folder-new"
+                displayHint: Kirigami.DisplayHint.AlwaysHide
+                enabled: !chat.busy && !workshop.creating
+                onTriggered: newProjectDialog.open()
+            },
+            Kirigami.Action {
                 text: "Project Folder…"
                 icon.name: "folder-open"
                 displayHint: Kirigami.DisplayHint.AlwaysHide
-                enabled: !chat.busy
+                enabled: !chat.busy && !workshop.creating
                 onTriggered: folderDialog.open()
             }
         ]
@@ -222,11 +239,19 @@ Kirigami.ApplicationWindow {
             visible: workshop.project === ""
             icon.name: "folder-open"
             text: "Choose your project folder"
-            explanation: "That is the folder with watch.py and the models folder."
+            explanation: "A project holds your models. Make a new one, or open a folder that you already have."
             helpfulAction: Kirigami.Action {
-                text: "Choose Folder…"
+                text: "New Project…"
+                icon.name: "folder-new"
+                enabled: !workshop.creating
+                onTriggered: newProjectDialog.open()
+            }
+            Controls.Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: "Open Folder…"
                 icon.name: "folder-open"
-                onTriggered: folderDialog.open()
+                enabled: !workshop.creating
+                onClicked: folderDialog.open()
             }
         }
 

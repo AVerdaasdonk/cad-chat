@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds CAD chat as a Flatpak and installs it for the current user. Run it again to update.
 # "./install.sh --remove" uninstalls; your settings and chats are kept.
+# "./install.sh --bundle" packs the installed app into one file, to install on another computer.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 
@@ -14,9 +15,18 @@ case ${1:-} in
     echo "Removed CAD chat. Your settings and chats are still in ~/.var/app/$id."
     exit
     ;;
+--bundle)
+    flatpak info --user "$id" >/dev/null
+    echo "Packing the app, this takes a minute or two..."
+    flatpak build-bundle "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/repo" "$work/cadchat.flatpak" \
+        "$id" master --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+    echo "Made $work/cadchat.flatpak"
+    echo "On the other computer: flatpak install --user cadchat.flatpak"
+    exit
+    ;;
 "") ;;
 *)
-    echo "Usage: $0 [--remove]" >&2
+    echo "Usage: $0 [--remove | --bundle]" >&2
     exit 2
     ;;
 esac

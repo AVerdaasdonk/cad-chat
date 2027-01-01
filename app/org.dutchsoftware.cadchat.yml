@@ -44,9 +44,45 @@ modules:
       - install -Dm755 target/release/cadchat -t /app/bin
       - install -Dm644 org.dutchsoftware.cadchat.desktop -t /app/share/applications
       - install -Dm644 org.dutchsoftware.cadchat.svg -t /app/share/icons/hicolor/scalable/apps
+      # What a new project starts with: this project without its models and its own notes.
+      - sed -i '/<!-- only this project -->/,/<!-- end -->/d' template/AGENTS.md
+      - sed -i '/^app\//d' template/.gitignore
+      - sed -i 's/^name = "playground"$/name = "cad-project"/' template/pyproject.toml template/uv.lock
+      - mkdir -p template/models /app/share/cadchat
+      - cp -rT template /app/share/cadchat/template
     sources:
       - type: dir
         path: .
         skip:
           - target
           - .git
+      - type: file
+        path: ../.gitignore
+        dest: template
+      - type: file
+        path: ../.python-version
+        dest: template
+      - type: file
+        path: ../AGENTS.md
+        dest: template
+      - type: file
+        path: ../CLAUDE.md
+        dest: template
+      - type: file
+        path: ../pyproject.toml
+        dest: template
+      - type: file
+        path: ../uv.lock
+        dest: template
+      - type: file
+        path: ../watch.py
+        dest: template
+      - type: file
+        path: ../tools/check_stl.py
+        dest: template/tools
+      - type: file
+        path: ../tools/run_model.py
+        dest: template/tools
+      - type: file
+        path: ../tools/slice.py
+        dest: template/tools

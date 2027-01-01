@@ -22,7 +22,6 @@ The user looks at models in OCP CAD Viewer and prints them from Bambu Studio.
 | `tools/check_stl.py` | size, plate contact, overhangs, preview picture |
 | `tools/slice.py` | slices an STL, reports grams and minutes |
 | `tools/run_model.py` | runs a model, fits the camera when it is another model |
-| `app/` | CAD chat, the KDE app with the viewer and a chat (Rust and QML, as a Flatpak) |
 
 ## Workflow
 
@@ -80,6 +79,7 @@ The user looks at models in OCP CAD Viewer and prints them from Bambu Studio.
 - Tall parts with little plate contact need an 8 mm outer brim.
 - PLA for indoors. PETG for load, heat or outdoors.
 
+<!-- only this project -->
 ## IKEA SKADIS
 
 Commonly quoted sizes, not published by IKEA and not yet confirmed on the user's
@@ -87,6 +87,7 @@ board: slots 5 x 15 mm with round ends, 40 mm apart in rows and columns, alterna
 columns shifted 20 mm, board 5 mm thick. `hook()` in
 `models/skadis_roll_holders.py` is made for these. Update this section after the
 hook test has been tried.
+<!-- end -->
 
 ## Pitfalls
 
@@ -103,10 +104,10 @@ hook test has been tried.
   while the sliced file has the right ones. Slicing again there loses the
   changes, so have the user enter them in the panel too.
 - "High Flow" in Bambu Studio is a nozzle type, not a filament setting.
-
 - The viewer serves one page at a time. If a model doesn't appear, another browser
   tab may have taken over the connection.
 
+<!-- only this project -->
 ## CAD chat (`app/`)
 
 A Kirigami app with the viewer on the left and a chat with Claude Code on the
@@ -129,6 +130,10 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
 - Install or update: `app/install.sh`. Check: `app/check.sh` (rustfmt, clippy and
   tests in the Flatpak SDK). `app/check.sh <arguments>` runs cargo there, for
   example `app/check.sh update`. Don't install packages on the host.
+- Releases: a tag `v<version>` that matches `app/Cargo.toml` makes GitHub Actions build a
+  release, which the user's Flatpak server then offers to their PCs. Only tag when asked.
+- New projects get `watch.py`, `tools/`, the Python files and this guide from here: see
+  the manifest. Parts between `only this project` and `end` comments are left out.
 - Builds go to `~/.cache/cadchat-flatpak`, not to `app/target`: cargo hangs when it
   finds the builder's folders there.
 - Claude Code, the project's Python and Bambu Studio run on the host. Start them
@@ -160,3 +165,4 @@ right, packaged as the Flatpak `org.dutchsoftware.cadchat`. Logic is in Rust
   (`KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`). Buttons can be pressed through AT-SPI
   when the app has `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`, but that also reaches the
   user's own CAD chat window: make sure it is closed first. `--ask` needs no AT-SPI.
+<!-- end -->
