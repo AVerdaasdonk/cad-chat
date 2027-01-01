@@ -85,6 +85,7 @@ Kirigami.ApplicationWindow {
     FolderDialog {
         id: folderDialog
         title: "Choose the project folder"
+        currentFolder: workshop.project === "" ? "" : "file://" + encodeURI(workshop.project)
         onAccepted: {
             const problem = workshop.chooseProject(selectedFolder);
             if (problem)
